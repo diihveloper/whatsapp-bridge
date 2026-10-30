@@ -1,13 +1,17 @@
 ---
 name: whatsapp-assistant
-description: Read, search, send, and manage WhatsApp via the local whatsapp-bridge service — reads, sends (gated), keyword alerts, @-mentions, per-chat memory, media download, and conversation export. Use when the user asks about WhatsApp messages, "what did X say on WhatsApp", "any unread WhatsApp", "search WhatsApp for Y", "send a WhatsApp to X", "lembra do que falamos com X", or anything involving WhatsApp conversations.
+description: Read, search, send, and manage WhatsApp via the local whatsapp-bridge service — reads, sends, keyword alerts, @-mentions, per-chat memory, media download, and conversation export. Use when the user asks about WhatsApp messages, "what did X say on WhatsApp", "any unread WhatsApp", "search WhatsApp for Y", "send a WhatsApp to X", "lembra do que falamos com X", or anything involving WhatsApp conversations.
 ---
 
 # whatsapp-assistant
 
 Talks to a local service (`whatsapp-bridge`) that holds a logged-in WhatsApp session and persists incoming messages.
 
-## Use the `wa` CLI (primary interface)
+## Prefer the MCP tools when available
+
+If the `whatsapp` MCP server is connected (tools named `whatsapp_*`, e.g. `whatsapp_read_conversation`, `whatsapp_send_message`), **use those instead of the CLI** — same features, typed arguments, no shell quoting issues with accents/emoji. The rules below (when to send, ambiguity, the ‹messageId› for replies/media) apply the same way. Fall back to the `wa` CLI only when the MCP tools aren't present.
+
+## Use the `wa` CLI (fallback interface)
 
 A bundled CLI does the heavy lifting — it reads the config, authenticates, resolves names → JIDs, optionally backfills, and prints clean output (local times, resolved sender names, deleted/edited flags). **Prefer it over raw HTTP calls.** It lives next to this file; when the skill is installed it's at `~/.claude/skills/whatsapp-assistant/wa.mjs`:
 
@@ -69,10 +73,11 @@ node ~/.claude/skills/whatsapp-assistant/wa.mjs chats --unread
 
 ### Sending
 
-1. `wa health` — if `sending: off`, tell the user it's disabled and they must set `ENABLE_SEND=true` in `.env` and restart the service. Do NOT try to enable it.
-2. Confirm the target chat and exact text with the user **before** sending. Never send without confirmation.
-3. `wa send <name|jid> "<text>"`. The CLI resolves the name and posts. A failure mentioning the whitelist means the target isn't allowed — tell the user to add it via `npm run wl` or `send_whitelist.txt` (the assistant must NOT edit the whitelist; it's a security boundary the user owns). A `Queued…` result means the WhatsApp Web tab didn't confirm in time — tell the user to make sure it's open.
-4. **Reply / media:** add `--reply <msgId>` to quote a specific message (get the id from `wa read --json`), or `--file <path|url>` (with optional `--caption`) to send an image/PDF/anchor file from disk or a URL. Same whitelist gate. (Quoting works in extension mode; baileys mode sends without the quote.)
+Sending is unrestricted: any chat can receive messages, there is no whitelist.
+
+1. When the user asks you to send/reply and the target and content are clear, just send — no extra confirmation round. Only ask first when it's genuinely ambiguous (the name matches several chats, or you'd have to invent the text yourself and the user didn't say to).
+2. `wa send <name|jid> "<text>"`. The CLI resolves the name and posts. A `Queued…` result means the WhatsApp Web tab didn't confirm in time — tell the user to make sure it's open. A `send disabled` error means the user set `ENABLE_SEND=false` in `.env`; tell them.
+3. **Reply / media:** add `--reply <msgId>` to quote a specific message (get the id from `wa read --json`), or `--file <path|url>` (with optional `--caption`) to send an image/PDF/anchor file from disk or a URL. (Quoting works in extension mode; baileys mode sends without the quote.)
 
 ## Setup notes
 
@@ -106,8 +111,7 @@ The CLI wraps these. Use them directly only if the CLI is unavailable. Every req
 | GET | `/contacts/aliases` | List aliases |
 | POST | `/contacts/aliases` | Body `{ alias, jid }` — add/update an alias |
 | DELETE | `/contacts/aliases/:alias` | Remove an alias |
-| GET | `/send/whitelist` | Allowed chats for sending (read-only) |
-| POST | `/chats/:id/messages` | Send `{ text }`, a reply `{ text, quotedMsgId }`, or media `{ media:{path\|url}, caption?, quotedMsgId? }` (requires `sendEnabled` AND target in whitelist) |
+| POST | `/chats/:id/messages` | Send `{ text }`, a reply `{ text, quotedMsgId }`, or media `{ media:{path\|url}, caption?, quotedMsgId? }` (any chat; 403 only if `ENABLE_SEND=false`) |
 
 Chat IDs are JIDs: `<digits>@s.whatsapp.net` (DM), `<digits>@lid` (DM, modern LID), `<digits>@g.us` (group).
 

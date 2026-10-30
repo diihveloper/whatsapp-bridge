@@ -45,9 +45,8 @@ export function aliasesPath() {
   return FILE;
 }
 
-// Aliases are a convenience layer (NOT a security control — that's the
-// whitelist), so the options page may write them over HTTP. Rewrites preserve
-// comments and manual formatting, mirroring scripts/whitelist.js.
+// Aliases are a convenience layer, so the options page may write them over
+// HTTP. Rewrites preserve comments and manual formatting.
 function normalizeJid(raw) {
   const j = String(raw).trim();
   if (!j) return null;

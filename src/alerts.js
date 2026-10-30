@@ -3,7 +3,7 @@
 //   ALERT_WEBHOOK_URL  — POST a JSON payload here on a match (works with
 //                        ntfy.sh, Discord/Slack webhooks, or your own service).
 //   ALERT_WHATSAPP_TO  — a phone/JID to receive the alert as a WhatsApp message
-//                        (reuses the send path → needs ENABLE_SEND + whitelist).
+//                        (reuses the normal send path).
 //
 // The WhatsApp send mechanism differs per backend (extension enqueues, baileys
 // sends directly), so the caller injects a `sendWhatsApp(jid, text)` function.

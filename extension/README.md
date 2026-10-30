@@ -54,5 +54,5 @@ Depois recarregue a extensão em `chrome://extensions` e a aba do WhatsApp Web.
 
 - A aba do WhatsApp Web precisa ficar **aberta** — sem aba, nada é capturado e os envios ficam enfileirados até a aba voltar.
 - **Aba em segundo plano funciona:** graças ao push por SSE e ao flush orientado a evento (ver "Como funciona"), envio e captura continuam rápidos mesmo com a aba escondida ou o navegador minimizado — sem nenhum truque de áudio.
-- O envio continua com o duplo opt-in do serviço (`ENABLE_SEND=true` **e** chat em `send_whitelist.txt`); a extensão só executa o que o serviço já autorizou e enfileirou.
+- A extensão só executa o que o serviço enfileirou (envio liberado pra qualquer chat; `ENABLE_SEND=false` no `.env` desliga).
 - O `vendor/wppconnect-wa.js` é artefato gerado — não é commitado.

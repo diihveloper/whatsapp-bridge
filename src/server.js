@@ -9,7 +9,6 @@ import {
   getChatMemories, listRecentMemories,
 } from './store.js';
 import { status, getQR, sendText, sendMedia } from './whatsapp.js';
-import { isAllowed, listAllowed } from './whitelist.js';
 import { resolveAlias, listAliases, addAlias, removeAlias } from './aliases.js';
 import { getMediaConfig } from './media/index.js';
 import { processMedia, mediaFileAbsPath } from './media/process.js';
@@ -461,10 +460,6 @@ export function createServer({ apiToken, sendEnabled, mode = 'baileys', agentPre
     res.json({ mentions: getMentions({ limit, since }) });
   });
 
-  app.get('/send/whitelist', (req, res) => {
-    res.json({ enabled: sendEnabled, allowed: listAllowed() });
-  });
-
   app.get('/contacts', (req, res) => {
     const q = req.query.q;
     if (!q) return res.status(400).json({ error: 'missing q' });
@@ -498,8 +493,7 @@ export function createServer({ apiToken, sendEnabled, mode = 'baileys', agentPre
     res.json({ aliases: listAliases() });
   });
 
-  // Aliases are a convenience layer, not a security boundary (that's the
-  // whitelist, which stays file-only), so the options page can manage them.
+  // Aliases are a convenience layer, so the options page can manage them.
   app.post('/contacts/aliases', (req, res) => {
     const { alias, jid } = req.body ?? {};
     if (!alias || !jid) return res.status(400).json({ error: 'alias and jid are required' });
@@ -514,11 +508,10 @@ export function createServer({ apiToken, sendEnabled, mode = 'baileys', agentPre
     res.json({ ok: true, removed: removeAlias(req.params.alias) });
   });
 
-  // Send a message for an internal purpose (keyword alerts). Same security
-  // boundary as the public send route: needs ENABLE_SEND and a whitelisted
-  // target — otherwise the alert's WhatsApp channel is silently skipped.
+  // Send a message for an internal purpose (keyword alerts). Skipped when
+  // sending is switched off (ENABLE_SEND=false).
   async function deliverWhatsApp(jid, text) {
-    if (!sendEnabled || !isAllowed(jid)) return;
+    if (!sendEnabled) return;
     const body = withAgentTag(text);
     if (mode === 'baileys') { await sendText(jid, body); return; }
     enqueueSend({ chatId: jid, text: body });
@@ -758,13 +751,7 @@ export function createServer({ apiToken, sendEnabled, mode = 'baileys', agentPre
   // ── Send: enqueue, then (extension mode) briefly wait for the extension to
   //    confirm. In baileys mode, push directly through the socket as before. ──
   app.post('/chats/:id/messages', async (req, res) => {
-    if (!sendEnabled) return res.status(403).json({ error: 'send disabled. Set ENABLE_SEND=true to enable.' });
-    if (!isAllowed(req.params.id)) {
-      return res.status(403).json({
-        error: 'chat not in send_whitelist.txt. Add the JID or phone number to send_whitelist.txt in the project root — the service reloads automatically.',
-        chatId: req.params.id,
-      });
-    }
+    if (!sendEnabled) return res.status(403).json({ error: 'send disabled (ENABLE_SEND=false in .env).' });
     // Body: { text } (plain), { text, quotedMsgId } (reply), or
     // { media: { path | url }, caption?, quotedMsgId? } (image/doc/etc).
     // Optional `agentPrefix` overrides the server default for this one send

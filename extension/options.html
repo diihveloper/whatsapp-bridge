@@ -79,19 +79,6 @@
     <ul id="aliasList" class="items"></ul>
   </section>
 
-  <!-- ── Whitelist (read-only) ─────────────────────────────────────────────── -->
-  <section>
-    <h2>Send whitelist <span id="sendBadge" class="badge off">sending off</span></h2>
-    <p class="hint"><strong>Read-only here by design.</strong> The whitelist is a security boundary, so it must be
-      edited by you — run <code>npm run wl</code> or edit <code>send_whitelist.txt</code> in the project root
-      (the service reloads automatically). Use the search below to find and copy the exact JID.</p>
-    <label for="wlSearch">Find a chat/contact to copy its JID</label>
-    <input id="wlSearch" type="text" placeholder="type a name…" />
-    <div id="wlSearchResults" class="results" hidden></div>
-    <span id="wlStatus" class="status"></span>
-    <ul id="wlList" class="items"></ul>
-  </section>
-
   <!-- ── Backfill ──────────────────────────────────────────────────────────── -->
   <section>
     <h2>Backfill history</h2>

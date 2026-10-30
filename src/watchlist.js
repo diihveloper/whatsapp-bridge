@@ -1,4 +1,4 @@
-// Keyword watchlist for alerts. Mirrors whitelist.js: a plain-text file in the
+// Keyword watchlist for alerts. Mirrors aliases.js: a plain-text file in the
 // project root (one keyword/phrase per line, `#` comments), loaded once and
 // reloaded on save via fs.watch (debounced) — no restart needed.
 //

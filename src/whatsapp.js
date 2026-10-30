@@ -13,12 +13,11 @@ import { saveMessage, updateChatName, upsertContact } from './store.js';
 import { downloadTypes } from './media/index.js';
 import { processMedia } from './media/process.js';
 import { processAlerts } from './alerts.js';
-import { isAllowed } from './whitelist.js';
 
-// WhatsApp send for keyword alerts (baileys backend). Same gate as the public
-// send route: needs ENABLE_SEND and a whitelisted target.
+// WhatsApp send for keyword alerts (baileys backend). Skipped only when
+// sending is switched off (ENABLE_SEND=false).
 async function alertSend(jid, text) {
-  if (process.env.ENABLE_SEND !== 'true' || !isAllowed(jid)) return;
+  if (process.env.ENABLE_SEND === 'false') return;
   await sendText(jid, text);
 }
 

@@ -34,12 +34,20 @@
   // Bare phone digits, ignoring domain/device — for comparing mention targets.
   const localDigits = (w) => String(w?._serialized ?? w?.user ?? w ?? '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
-  // The account owner's number, cached so we can flag @mentions of ourselves.
-  let meDigits = '';
+  // The account owner's identifiers (phone + @lid), cached so we can flag
+  // @mentions of ourselves — groups increasingly mention by LID, not phone.
+  let meIds = new Set();
   function refreshMe() {
-    try {
-      meDigits = localDigits(window.WPP.conn?.getMaybeMeUser?.());
-    } catch (_) { /* not ready yet */ }
+    const WPP = window.WPP;
+    const next = new Set();
+    for (const get of [
+      () => WPP.conn?.getMyUserId?.(),
+      () => WPP.conn?.getMyUserLid?.(),
+      () => WPP.whatsapp?.UserPrefs?.getMaybeMeUser?.(),
+    ]) {
+      try { const d = localDigits(get()); if (d) next.add(d); } catch (_) { /* not ready yet */ }
+    }
+    if (next.size) meIds = next;
   }
 
   const TYPE_MAP = {
@@ -81,8 +89,8 @@
     const ts = (Number(msg.t) || Math.floor(Date.now() / 1000)) * 1000;
 
     const mentioned = msg.mentionedJidList ?? msg.mentionedList ?? [];
-    const mentionsMe = isGroup && !fromMe && !!meDigits
-      && mentioned.some((w) => localDigits(w) === meDigits);
+    const mentionsMe = isGroup && !fromMe && meIds.size > 0
+      && mentioned.some((w) => meIds.has(localDigits(w)));
 
     return {
       message: {
@@ -481,7 +489,9 @@
   // polling only if the hook isn't present in this build.
   function whenReady(cb) {
     const WPP = window.WPP;
-    if (WPP?.webpack?.onFullReady) return WPP.webpack.onFullReady(cb);
+    // wa-js 4.x renamed `webpack` → `loader`; keep 3.x working too.
+    const loader = WPP?.loader ?? WPP?.webpack;
+    if (loader?.onFullReady) return loader.onFullReady(cb);
     if (WPP?.isFullReady) return cb();
     const t = setInterval(() => {
       if (window.WPP && window.WPP.isFullReady) { clearInterval(t); cb(); }

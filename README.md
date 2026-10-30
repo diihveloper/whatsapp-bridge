@@ -44,14 +44,13 @@ No próximo passo você abre esse `.env` num editor de texto e ajusta conforme o
 npm run build-extension
 ```
 
-**2. Edite o `.env`** num editor de texto e deixe estas duas linhas assim:
+**2. Edite o `.env`** num editor de texto e confira esta linha:
 
 ```
 BRIDGE_MODE=extension
-ENABLE_SEND=true
 ```
 
-> Deixe `ENABLE_SEND=false` se você quer que o Claude **só leia** suas mensagens, sem poder enviar nada.
+> O envio vem **liberado por padrão**, para qualquer conversa. Coloque `ENABLE_SEND=false` se você quer que o Claude **só leia** suas mensagens.
 
 **3. Suba o serviço:**
 
@@ -106,6 +105,24 @@ Depois do `install-skill`, inicie uma sessão nova do Claude Code e pergunte coi
 
 Se você instalou a skill com o Claude Code já aberto, feche e reabra pra ele detectar.
 
+## Servidor MCP (recomendado)
+
+Além da skill, o projeto traz um servidor MCP (`mcp/whatsapp-mcp.js`) que expõe tudo como ferramentas nativas do Claude (`whatsapp_read_conversation`, `whatsapp_send_message`, …) — funciona no Claude Code e no Claude Desktop, sem problemas de aspas/acentos no terminal. É um cliente fino da mesma API HTTP, então o serviço (`npm start`) precisa estar rodando.
+
+Registrar no Claude Code (uma vez, vale pra todos os projetos):
+
+```bash
+claude mcp add --scope user whatsapp -- node D:/Projetos/whatsapp-bridge/mcp/whatsapp-mcp.js
+```
+
+No Claude Desktop, adicione em `claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "whatsapp": { "command": "node", "args": ["D:/Projetos/whatsapp-bridge/mcp/whatsapp-mcp.js"] } } }
+```
+
+Ferramentas: `whatsapp_status`, `whatsapp_list_chats`, `whatsapp_find_chat`, `whatsapp_read_conversation`, `whatsapp_search`, `whatsapp_unread_digest`, `whatsapp_pending_replies`, `whatsapp_mentions`, `whatsapp_alerts`, `whatsapp_export_conversation`, `whatsapp_send_message`, `whatsapp_mark_read`, `whatsapp_backfill`, `whatsapp_download_media`, `whatsapp_memory_show`, `whatsapp_memory_build`, `whatsapp_memory_list`, `whatsapp_aliases_list`, `whatsapp_alias_add`, `whatsapp_alias_remove`.
+
 ## CLI `wa` no terminal (opcional)
 
 Dentro do projeto, você já pode rodar `npm run wa -- <comando>` (ex.: `npm run wa -- health`). Se quiser usar o comando `wa` direto, de qualquer pasta, basta rodar **uma vez**, na raiz do projeto:
@@ -134,11 +151,10 @@ Pra desfazer (remover o comando global): `npm unlink -g whatsapp-bridge`.
 
 ## Configuração
 
-Todas as opções ficam no arquivo `.env`, uma por linha no formato `CHAVE=valor`. Exemplo de um `.env` de modo extensão com envio liberado:
+Todas as opções ficam no arquivo `.env`, uma por linha no formato `CHAVE=valor`. Exemplo de um `.env` de modo extensão:
 
 ```
 BRIDGE_MODE=extension
-ENABLE_SEND=true
 PORT=4477
 HOST=127.0.0.1
 ```
@@ -150,7 +166,7 @@ Opções disponíveis:
 | `PORT`              | `4477`        | Porta HTTP                                                   |
 | `HOST`              | `127.0.0.1`   | Endereço de bind. Mantenha em loopback a menos que precise expor pra LAN. |
 | `BRIDGE_MODE`       | `extension`   | Como conectar: `extension` (padrão) ou `baileys`. Veja as seções "Como rodar" acima. |
-| `ENABLE_SEND`       | `false`       | Defina `true` pra liberar `POST /chats/:id/messages`.        |
+| `ENABLE_SEND`       | `true`        | Envio liberado pra qualquer chat. Defina `false` pra deixar o serviço só-leitura. |
 | `SEND_AGENT_PREFIX` | *(vazio)*     | Marcador opcional prefixado às mensagens enviadas (ex.: `[Agente]`, `🤖`), pra deixar claro que veio de agente/skill/automação. Espaço é inserido automaticamente. Vazio = desligado. Cada envio pode sobrescrever com `--prefix "..."` ou `--no-prefix` no `wa send`. |
 | `BAILEYS_LOG_LEVEL` | `warn`        | Verbosidade interna do Baileys. Suba pra `info`/`debug` só quando estiver investigando problema na conexão WA. |
 | `TRANSCRIBE_PROVIDER` | `off`       | Transcrição de áudio: `off` \| `groq` \| `openai` \| `whisper-local`. Veja "Mídia" abaixo. |
@@ -207,7 +223,7 @@ Três recursos pro dia-a-dia, em cima do que a ponte já guarda:
 - **Resumo de não-lidas** — `npm run wa -- digest` agrupa as conversas com mensagens não lidas. Por padrão devolve os dados estruturados e **quem lê resume** (ex.: você pedindo "resume meu WhatsApp" pro Claude, ou um agente agendado via `/schedule` às 8h). Se quiser o resumo gerado pelo próprio serviço, ligue `SUMMARY_PROVIDER` (`groq`/`openai`/`claude`) no `.env` e use `wa digest --summarize`.
 - **Quem está esperando resposta** — `npm run wa -- pending [--hours N] [--dm]` lista os chats cuja última mensagem é deles (não sua) e está sem resposta há mais de N horas (padrão 3), do que espera há mais tempo pro mais recente. Bom pra não perder cliente.
 - **Watchlist de palavras-chave** — coloque termos em `watchlist.txt` (copie de `watchlist.example.txt`); quando uma mensagem recebida bate um termo, a ponte registra (veja `wa alerts`) e dispara os canais configurados no `.env`:
-  - `ALERT_WHATSAPP_TO` — manda o alerta como mensagem de WhatsApp pra esse número/JID (ex.: você mesmo). Reusa o envio → exige `ENABLE_SEND=true` **e** o número na `send_whitelist.txt`.
+  - `ALERT_WHATSAPP_TO` — manda o alerta como mensagem de WhatsApp pra esse número/JID (ex.: você mesmo). Reusa o envio normal.
   - `ALERT_WEBHOOK_URL` — faz `POST` de um JSON pra essa URL (compatível com ntfy.sh, webhook de Discord/Slack, ou seu serviço).
 
   Sem nenhum canal, os hits ficam só registrados (úteis em `wa alerts` e no digest). Só mensagens recentes disparam alerta (mensagens antigas vindas de backfill são ignoradas).
@@ -215,7 +231,7 @@ Três recursos pro dia-a-dia, em cima do que a ponte já guarda:
 ## Enviar mídia, responder citando e @menções
 
 - **Responder citando** uma mensagem específica: `npm run wa -- send <nome> "texto" --reply <msgId>` (pegue o `msgId` com `wa read <nome> --json`). Funciona no modo extensão; no modo baileys envia sem a citação.
-- **Enviar arquivo** (imagem, PDF, etc.): `npm run wa -- send <nome> --file <caminho-ou-url> [--caption "legenda"]`. O caminho pode ser um arquivo local **ou** uma URL — o serviço lê/baixa (respeitando `MEDIA_MAX_BYTES`) e envia. Mesmo gate de envio (`ENABLE_SEND` + whitelist).
+- **Enviar arquivo** (imagem, PDF, etc.): `npm run wa -- send <nome> --file <caminho-ou-url> [--caption "legenda"]`. O caminho pode ser um arquivo local **ou** uma URL — o serviço lê/baixa (respeitando `MEDIA_MAX_BYTES`) e envia.
 - **@menções a você** em grupos: `npm run wa -- mentions` lista onde te marcaram. (A extensão precisa estar atualizada/recarregada pra capturar isso nas mensagens novas.)
 
 ## Exportar conversa para documento
@@ -231,45 +247,6 @@ npm update @wppconnect/wa-js && npm run build-extension
 ```
 
 Depois, em `chrome://extensions`, clique no ícone de recarregar (↻) da extensão e atualize a aba do WhatsApp Web.
-
-## Whitelist de envio
-
-Quando `ENABLE_SEND=true`, o serviço **só** envia para os chats listados em `send_whitelist.txt` (na raiz do projeto). Arquivo vazio ou inexistente significa que *nenhum envio é permitido* — é opt-in por design.
-
-Comece a partir do exemplo que vai no repo:
-
-```bash
-cp send_whitelist.example.txt send_whitelist.txt
-```
-
-### Jeito mais fácil: `npm run wl`
-
-Picker interativo — mostra todos os chats que o serviço já viu, com checkbox pré-marcado para os que já estão na whitelist. Marca/desmarca com espaço, confirma com enter. Preserva entradas manuais (ex.: números de contatos que ainda não mandaram mensagem pra ponte).
-
-```bash
-npm run wl
-```
-
-Requer que o serviço já tenha rodado pelo menos uma vez e registrado alguns chats. O picker lê o SQLite local; não precisa do serviço estar rodando enquanto você escolhe.
-
-### Manualmente
-
-Edite o arquivo — uma entrada por linha. Formatos aceitos:
-
-- Número de telefone (só dígitos): `5511999999999`
-- JID de DM: `5511999999999@s.whatsapp.net`
-- JID de grupo: `120363xxxxxxxxxxxx@g.us`
-
-Linhas começando com `#` são comentários; comentário inline `# ...` depois da entrada também vale. O serviço observa o arquivo e recarrega ao salvar — sem necessidade de restart.
-
-Para inspecionar a lista ativa:
-
-```bash
-TOKEN=$(jq -r .apiToken ~/.whatsapp-bridge/config.json)
-curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4477/send/whitelist
-```
-
-`send_whitelist.txt` está no `.gitignore` — cada pessoa do time mantém o seu.
 
 ## API HTTP
 
@@ -287,8 +264,7 @@ Todos os endpoints exceto `/health` exigem `Authorization: Bearer <apiToken>` (t
 | GET    | `/pending?hours=3&limit=50`          | Chats esperando sua resposta há mais de N horas |
 | GET    | `/alerts?limit=30`                   | Últimos hits da watchlist de palavras-chave |
 | GET    | `/mentions?limit=30&days=N`          | Mensagens em que você foi @-mencionado |
-| GET    | `/send/whitelist`                    | Lista os chats atualmente permitidos   |
-| POST   | `/chats/:id/messages`                | `{ text }`, reply `{ text, quotedMsgId }` ou mídia `{ media:{path\|url}, caption?, quotedMsgId? }` — exige `ENABLE_SEND` **e** chat na whitelist |
+| POST   | `/chats/:id/messages`                | `{ text }`, reply `{ text, quotedMsgId }` ou mídia `{ media:{path\|url}, caption?, quotedMsgId? }` — qualquer chat (403 só se `ENABLE_SEND=false`) |
 | GET    | `/chats/:id/messages/:msgId/media`   | Baixa o arquivo de mídia guardado (se `STORE_MEDIA` o mantiver) |
 | POST   | `/messages/:msgId/fetch-media`       | Re-baixa a mídia de uma mensagem antiga do WhatsApp e guarda (força persistência) |
 | GET    | `/messages/:msgId/media`             | Baixa o arquivo de mídia guardado, pelo id da mensagem |
@@ -304,7 +280,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4477/health
 
 - O serviço escuta em `127.0.0.1` por padrão. Qualquer processo com acesso ao shell da máquina pode ler o token e usar a API — mesmo nível de confiança do seu terminal.
 - **Nunca** comite `auth_data/`, `data/`, nem `~/.whatsapp-bridge/config.json`. O `.gitignore` já bloqueia os dois primeiros.
-- Ativar `ENABLE_SEND` significa que qualquer coisa com acesso ao token (incluindo a skill rodando na sua sessão do Claude Code) pode enviar mensagens em nome da sua conta. Trate como credencial.
+- Com o envio ligado (padrão), qualquer coisa com acesso ao token (incluindo a skill rodando na sua sessão do Claude Code) pode enviar mensagens em nome da sua conta. Trate como credencial.
 - Use uma conta de WhatsApp não crítica pra testar.
 
 ## Solução de problemas

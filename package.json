@@ -11,8 +11,8 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "install-skill": "node scripts/install-skill.js",
-    "wl": "node scripts/whitelist.js",
     "wa": "node skill/whatsapp-assistant/wa.mjs",
+    "mcp": "node mcp/whatsapp-mcp.js",
     "build-extension": "node scripts/build-extension.js"
   },
   "engines": {
@@ -20,14 +20,16 @@
   },
   "dependencies": {
     "@inquirer/prompts": "^7.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@whiskeysockets/baileys": "^6.7.9",
-    "better-sqlite3": "^11.3.0",
+    "better-sqlite3": "^12.11.1",
     "dotenv": "^16.4.5",
     "express": "^4.21.0",
     "pino": "^9.4.0",
-    "qrcode-terminal": "^0.12.0"
+    "qrcode-terminal": "^0.12.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@wppconnect/wa-js": "^3.16.0"
+    "@wppconnect/wa-js": "^4.7.2"
   }
 }

@@ -52,7 +52,6 @@ function refreshAll() {
   chatCache = null; // force re-fetch of chats for search
   renderHealth();
   renderAliases();
-  renderWhitelist();
 }
 
 // ── Status panel ─────────────────────────────────────────────────────────────
@@ -75,8 +74,6 @@ async function renderHealth() {
       <dt>Chats</dt><dd>${esc(h.chats)}</dd>
       <dt>Contacts</dt><dd>${esc(h.contacts)}</dd>
     </dl>`;
-    $('sendBadge').className = 'badge ' + (h.sendEnabled ? 'on' : 'off');
-    $('sendBadge').textContent = h.sendEnabled ? 'sending on' : 'sending off';
   } catch (e) {
     el.innerHTML = `<span class="err">${esc(e.message)} — is the service running?</span>`;
   }
@@ -168,34 +165,6 @@ $('aliasSearch').addEventListener('input', debounce(async (e) => {
     $('aliasJid').value = it.jid;
     if (!$('aliasName').value.trim()) $('aliasName').value = String(it.name).toLowerCase().split(/\s+/)[0] || '';
     $('aliasSearch').value = '';
-  });
-}));
-
-// ── Whitelist (read-only) ────────────────────────────────────────────────────
-async function renderWhitelist() {
-  const ul = $('wlList');
-  try {
-    const { enabled, allowed = [] } = await api('/send/whitelist');
-    $('sendBadge').className = 'badge ' + (enabled ? 'on' : 'off');
-    $('sendBadge').textContent = enabled ? 'sending on' : 'sending off';
-    ul.innerHTML = '';
-    if (!allowed.length) { ul.innerHTML = '<li class="meta">Empty — no chats can be sent to.</li>'; return; }
-    for (const jid of allowed) {
-      const li = document.createElement('li');
-      li.innerHTML = `<span>${esc(jid)}</span>`;
-      ul.appendChild(li);
-    }
-  } catch (e) {
-    ul.innerHTML = `<li class="err">${esc(e.message)}</li>`;
-  }
-}
-
-$('wlSearch').addEventListener('input', debounce(async (e) => {
-  const items = await searchAll(e.target.value);
-  renderResults($('wlSearchResults'), items, async (it) => {
-    $('wlSearch').value = '';
-    try { await navigator.clipboard.writeText(it.jid); setStatus($('wlStatus'), `Copied ${it.jid} — paste it into send_whitelist.txt`, 'ok'); }
-    catch (_) { setStatus($('wlStatus'), `JID: ${it.jid} (copy it into send_whitelist.txt)`, 'ok'); }
   });
 }));
 
