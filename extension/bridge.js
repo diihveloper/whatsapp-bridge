@@ -19,6 +19,7 @@
   let cfg = { baseUrl: 'http://127.0.0.1:4477', token: '' };
   let readyLogged = false;
   let es = null;
+  let streamUp = false;
   let flushScheduled = false;
   const ingestBuffer = { messages: [], contacts: [], revokes: [], edits: [], chatNames: [] };
 
@@ -107,6 +108,13 @@
     } catch (_) { /* bridge offline; will refresh on next stream open */ }
   }
 
+  // Nudge the background worker to re-check right away so the toolbar badge
+  // flips immediately instead of on its next 30s alarm. Best-effort: the
+  // worker may be reloading (extension update) — ignore that.
+  function pokeBackground(why) {
+    try { chrome.runtime.sendMessage({ type: 'wab:poke', why }).catch(() => {}); } catch (_) {}
+  }
+
   // Connection state is small and time-sensitive — send it straight through
   // rather than batching it with ingest.
   async function reportStatus(state) {
@@ -115,6 +123,7 @@
     } catch (e) {
       // bridge offline; the next state change (or tab reload) will re-report
     }
+    pokeBackground('status:' + state);
   }
 
   // Flush on a microtask rather than a timer: microtasks aren't throttled in
@@ -197,6 +206,8 @@
       // current state so /health doesn't go stale while ingest keeps working.
       window.postMessage({ [TAG]: true, kind: 'requestStatus' }, '*');
       refreshMediaConfig(); // re-learn which media types to download
+      streamUp = true;
+      pokeBackground('stream-open');
     };
     es.onmessage = (ev) => {
       try {
@@ -206,7 +217,10 @@
         if (d?.mediaFetches?.length) for (const m of d.mediaFetches) dispatchMediaFetch(m);
       } catch (_) { /* ignore non-JSON keepalive */ }
     };
-    es.onerror = () => { /* EventSource reconnects on its own; server re-sends pending on connect */ };
+    // EventSource reconnects on its own (server re-sends pending on connect).
+    // An error usually means the server went away — let the badge reflect it.
+    // Poke once per drop, not on every retry while the server stays down.
+    es.onerror = () => { if (streamUp) { streamUp = false; pokeBackground('stream-error'); } };
   }
 
   async function reportResult({ id, ok, waMsgId, error }) {

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root { --ok:#1e8e3e; --warn:#e37400; --error:#d93025; --idle:#80868b; --line:#e3e3e6; --muted:#666; }
+    * { box-sizing: border-box; }
+    body { font: 13px/1.45 system-ui, sans-serif; width: 300px; margin: 0; padding: 12px 14px; color:#111; }
+    .head { display:flex; align-items:center; gap:10px; }
+    .dot { width:14px; height:14px; border-radius:50%; flex:0 0 auto; background:var(--idle); }
+    .dot.ok { background:var(--ok); box-shadow:0 0 0 4px #e6f4ea; }
+    .dot.warn { background:var(--warn); box-shadow:0 0 0 4px #fef3e0; }
+    .dot.error { background:var(--error); box-shadow:0 0 0 4px #fce8e6; }
+    .label { font-weight:700; font-size:15px; }
+    .hint { color:var(--muted); margin:6px 0 10px; }
+    ul { list-style:none; padding:0; margin:0 0 10px; border-top:1px solid var(--line); }
+    li { display:flex; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px solid var(--line); }
+    li .v { font-weight:600; text-align:right; }
+    .v.ok { color:var(--ok); } .v.warn { color:var(--warn); } .v.error { color:var(--error); } .v.idle { color:var(--idle); }
+    .row { display:flex; gap:6px; flex-wrap:wrap; }
+    button { padding:5px 9px; cursor:pointer; border:1px solid var(--line); border-radius:6px; background:#fff; font:inherit; }
+    button:hover { background:#f5f5f6; }
+    .foot { display:flex; justify-content:space-between; align-items:center; margin-top:10px; color:var(--muted); font-size:11px; }
+    .foot label { display:flex; align-items:center; gap:4px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="head"><span id="dot" class="dot"></span><span id="label" class="label">Verificando…</span></div>
+  <p id="hint" class="hint"></p>
+  <ul>
+    <li><span>Servidor</span><span id="server" class="v">—</span></li>
+    <li><span>Token</span><span id="token" class="v">—</span></li>
+    <li><span>Aba do WhatsApp</span><span id="tab" class="v">—</span></li>
+    <li><span>WhatsApp Web</span><span id="wa" class="v">—</span></li>
+  </ul>
+  <div class="row">
+    <button id="check">Verificar agora</button>
+    <button id="openWa">Abrir WhatsApp</button>
+    <button id="options">Opções</button>
+  </div>
+  <div class="foot">
+    <span id="checked"></span>
+    <label><input id="notify" type="checkbox" /> notificar quedas</label>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

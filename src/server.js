@@ -259,8 +259,16 @@ export function createServer({ apiToken, sendEnabled, mode = 'baileys', agentPre
     // baileys owns the socket → report its live state; extension mode reports
     // the browser tab's last-known state instead (connected only when the tab
     // says its stream is in MAIN/connected).
+    // extStatus is last-known and never cleared, so a closed tab would keep
+    // reporting 'connected'. The tab's SSE stream is the liveness signal: no
+    // stream attached → no tab → not connected, whatever the last state was.
+    const tabAttached = sseClients.size > 0;
     const conn = mode === 'extension'
-      ? { connected: extStatus.state === 'connected', hasQR: false, extension: extStatus }
+      ? {
+          connected: tabAttached && extStatus.state === 'connected',
+          hasQR: false,
+          extension: { ...extStatus, tabAttached, state: tabAttached ? extStatus.state : 'no_tab', lastState: extStatus.state },
+        }
       : status();
     res.json({
       ok: true, mode, ...conn, sendEnabled,

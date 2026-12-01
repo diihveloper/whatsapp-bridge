@@ -1,12 +1,18 @@
 {
   "manifest_version": 3,
   "name": "WhatsApp Bridge Feeder",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Observes WhatsApp Web and feeds the local whatsapp-bridge service; executes queued sends. No extra linked device.",
-  "permissions": ["storage"],
-  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "permissions": ["storage", "alarms", "notifications"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "https://web.whatsapp.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "WhatsApp Bridge",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
   "options_page": "options.html",
-  "icons": {},
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "content_scripts": [
     {
       "matches": ["https://web.whatsapp.com/*"],

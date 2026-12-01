@@ -40,6 +40,22 @@ Por que SSE em vez de polling: o Chrome reduz drasticamente os timers de abas em
    - `[wab] outbound stream connected`
    - `[wab] connected to WPP, streaming messages to the bridge`
 
+## Indicador de conexão (ícone da extensão)
+
+Fixe a extensão na barra do Chrome (ícone de quebra-cabeça → alfinete). O badge no ícone mostra o estado o tempo todo:
+
+| Badge | Cor | Significado |
+|---|---|---|
+| `ON` | verde | servidor online, token aceito, aba do WhatsApp ligada e logada |
+| `…` | laranja | aba aberta mas ainda carregando / ligando ao servidor |
+| `QR` | laranja | WhatsApp Web pedindo login (QR) ou deslogado |
+| `TAB` | laranja | nenhuma aba do `web.whatsapp.com` aberta |
+| `OFF` | vermelho | servidor `whatsapp-bridge` não responde |
+| `KEY` | vermelho | servidor recusou o token |
+| `?` | cinza | token ainda não configurado |
+
+Clicar no ícone abre um popup com o detalhe (servidor / token / aba / WhatsApp), **Verificar agora**, **Abrir WhatsApp** e um toggle de **notificar quedas**: se estava `ON` e cai por mais de ~45s, aparece uma notificação do sistema (e outra quando volta). A verificação roda a cada 30s e na hora quando a aba muda de estado, abre/fecha ou perde o stream com o servidor.
+
 ## Atualização do WhatsApp Web
 
 Se a captura parar depois de uma atualização do WhatsApp Web, o wa-js geralmente já tem o ajuste:
