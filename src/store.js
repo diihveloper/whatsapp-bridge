@@ -194,6 +194,12 @@ const saveMessageTx = db.transaction((msg) => {
   });
 });
 
+// Online, WAL-safe snapshot of the whole DB into `destFile` (SQLite backup API,
+// so it never copies a half-written page). Used by src/backup.js.
+export function backupDatabase(destFile) {
+  return db.backup(destFile);
+}
+
 export function saveMessage(msg) {
   saveMessageTx(msg);
 }

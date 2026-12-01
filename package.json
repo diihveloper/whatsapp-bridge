@@ -13,7 +13,9 @@
     "install-skill": "node scripts/install-skill.js",
     "wa": "node skill/whatsapp-assistant/wa.mjs",
     "mcp": "node mcp/whatsapp-mcp.js",
-    "build-extension": "node scripts/build-extension.js"
+    "build-extension": "node scripts/build-extension.js",
+    "autostart:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/autostart/install-autostart.ps1 -StartNow",
+    "autostart:remove": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/autostart/install-autostart.ps1 -Remove"
   },
   "engines": {
     "node": ">=20"
@@ -30,6 +32,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@wppconnect/wa-js": "^4.7.2"
+    "@wppconnect/wa-js": "^4.8.2"
   }
 }

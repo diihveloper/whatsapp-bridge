@@ -136,10 +136,60 @@
   // hand the bytes to bridge.js, which POSTs them to /media. Backfill skips this
   // on purpose — re-transcribing thousands of old audios would surprise the user
   // with cost; live voice notes are the day-to-day win.
+  // Download a message MODEL's media without WPP.chat.downloadMedia: that one
+  // re-resolves via getMessageById → MsgKey.fromString, which throws
+  // createWidFromWidLike on group messages whose participant is an @lid JID.
+  // Replicates wa-js's own blob retrieval: after downloading, the decrypted
+  // bytes land in LruMediaStore / MediaBlobCache keyed by filehash (that's why
+  // mediaData.mediaBlob is usually empty for images).
+  async function downloadBlobFromModel(model) {
+    const W = window.WPP.whatsapp || {};
+    const toAB = async (e) => {
+      if (!e) return null;
+      if (e instanceof ArrayBuffer) return e;
+      if (e instanceof Uint8Array) return e.buffer;
+      if (typeof e.arrayBuffer === 'function') return await e.arrayBuffer();
+      if (e.buffer) return e.buffer;
+      return null;
+    };
+    const grabBlob = async () => {
+      const o = model.mediaData;
+      if (!o) return null;
+      const fh = o.filehash;
+      try {
+        if (fh && W.LruMediaStore?.get) {
+          const ab = await toAB(await W.LruMediaStore.get(fh).catch(() => null));
+          if (ab) return new Blob([ab], { type: o.mimetype || 'application/octet-stream' });
+        }
+      } catch (_) { /* */ }
+      try {
+        if (fh && W.MediaBlobCache?.has?.(fh)) {
+          const b = await W.MediaBlobCache.get(fh);
+          if (b) return b;
+        }
+      } catch (_) { /* */ }
+      try {
+        const b = o.mediaBlob?.forceToBlob?.();
+        if (b) return b;
+      } catch (_) { /* */ }
+      return null;
+    };
+    let blob = await grabBlob();
+    if (!blob && typeof model.downloadMedia === 'function') {
+      try {
+        await model.downloadMedia({ downloadEvenIfExpensive: true, rmrReason: 1, isUserInitiated: true });
+      } catch (e) {
+        console.warn('[wab] model.downloadMedia failed', e);
+      }
+      blob = await grabBlob();
+    }
+    return blob;
+  }
+
   async function maybeDownloadMedia(msg, message) {
     if (!mediaDownloadTypes.includes(message.type)) return;
     try {
-      const blob = await window.WPP.chat.downloadMedia(msg);
+      const blob = await downloadBlobFromModel(msg);
       if (!blob) return;
       const dataB64 = await blobToBase64(blob);
       post({
@@ -277,9 +327,52 @@
 
   // Handle a queued send: plain text, a quoted reply, or a media file (base64
   // inlined by the server). quotedMsgId is the original WA message id.
+  // The SSE stream connects (and the server pushes every pending send) as soon
+  // as the page loads — before WhatsApp Web has finished loading its stores.
+  // Sending then fails inside wa-js ("Cannot read properties of undefined
+  // (reading 'm')"), so hold sends until the main connection is ready.
+  function waitForMainReady(timeoutMs = 90_000) {
+    const ready = () => window.__wabStarted && window.WPP?.conn?.isMainReady;
+    if (ready()) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const t0 = Date.now();
+      const t = setInterval(() => {
+        if (ready()) { clearInterval(t); resolve(true); }
+        else if (Date.now() - t0 > timeoutMs) { clearInterval(t); resolve(false); }
+      }, 500);
+    });
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Ids already being handled: while we wait for readiness the server may
+  // re-push the same row (claimPending re-claims after 60s), which must not
+  // turn into a second send.
+  const inFlightSends = new Set();
+
   async function handleSendCommand(send) {
+    const { id } = send;
+    if (inFlightSends.has(id)) return;
+    inFlightSends.add(id);
+    try { await runSendCommand(send); } finally { setTimeout(() => inFlightSends.delete(id), 5 * 60_000); }
+  }
+
+  async function runSendCommand(send) {
     const { id, chatId, kind, text, caption, quotedMsgId, mime, filename, dataB64 } = send;
-    try {
+    await waitForMainReady();
+    // Right after main_ready some chat models can still be hydrating; one
+    // delayed retry covers that without risking a double send (a throw means
+    // wa-js never handed the message to WhatsApp).
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await doSend();
+        return;
+      } catch (e) {
+        if (attempt === 0) { console.warn('[wab] send failed, retrying in 3s', e); await sleep(3000); continue; }
+        post({ kind: 'sendResult', id, ok: false, error: String(e?.message ?? e) });
+      }
+    }
+
+    async function doSend() {
       const opts = { createChat: true };
       if (quotedMsgId) opts.quotedMsg = quotedMsgId;
       let result;
@@ -296,8 +389,6 @@
       }
       const waMsgId = result?.id?._serialized ?? result?.id ?? null;
       post({ kind: 'sendResult', id, ok: true, waMsgId: waMsgId ? String(waMsgId) : null });
-    } catch (e) {
-      post({ kind: 'sendResult', id, ok: false, error: String(e?.message ?? e) });
     }
   }
 
@@ -320,58 +411,10 @@
       }
       if (!model) { console.warn('[wab] media fetch: message not found in chat', msgId); return; }
 
-      // Download from the MODEL directly. WPP.chat.downloadMedia re-resolves via
-      // getMessageById → MsgKey.fromString, which throws on group @lid ids. The
-      // model itself has .downloadMedia() and exposes the decrypted blob via
-      // mediaData.mediaBlob.forceToBlob() — same path wa-js uses internally,
-      // minus the id round-trip.
-      // Replicate wa-js's own blob retrieval: after downloading, the decrypted
-      // bytes land in LruMediaStore / MediaBlobCache keyed by filehash (that's
-      // why mediaData.mediaBlob is usually empty for images).
-      const W = window.WPP.whatsapp || {};
-      const toAB = async (e) => {
-        if (!e) return null;
-        if (e instanceof ArrayBuffer) return e;
-        if (e instanceof Uint8Array) return e.buffer;
-        if (typeof e.arrayBuffer === 'function') return await e.arrayBuffer();
-        if (e.buffer) return e.buffer;
-        return null;
-      };
-      const grabBlob = async () => {
-        const o = model.mediaData;
-        if (!o) return null;
-        const fh = o.filehash;
-        try {
-          if (fh && W.LruMediaStore?.get) {
-            const ab = await toAB(await W.LruMediaStore.get(fh).catch(() => null));
-            if (ab) return new Blob([ab], { type: o.mimetype || 'application/octet-stream' });
-          }
-        } catch (_) { /* */ }
-        try {
-          if (fh && W.MediaBlobCache?.has?.(fh)) {
-            const b = await W.MediaBlobCache.get(fh);
-            if (b) return b;
-          }
-        } catch (_) { /* */ }
-        try {
-          const b = o.mediaBlob?.forceToBlob?.();
-          if (b) return b;
-        } catch (_) { /* */ }
-        return null;
-      };
-      let blob = await grabBlob();
-      if (!blob) {
-        try {
-          await model.downloadMedia({ downloadEvenIfExpensive: true, rmrReason: 1, isUserInitiated: true });
-        } catch (e) {
-          console.warn('[wab] media fetch: model.downloadMedia failed', e);
-        }
-        blob = await grabBlob();
-      }
+      const blob = await downloadBlobFromModel(model);
       if (!blob) {
         console.warn('[wab] media fetch: could not obtain blob for', msgId,
-          '| hasMediaData=', !!model.mediaData, 'filehash=', model.mediaData?.filehash,
-          'Lru=', !!W.LruMediaStore, 'Cache=', !!W.MediaBlobCache);
+          '| hasMediaData=', !!model.mediaData, 'filehash=', model.mediaData?.filehash);
         return;
       }
       const dataB64 = await blobToBase64(blob);

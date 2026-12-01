@@ -17,6 +17,7 @@ import { buildMemoryForChat, buildMemoryForAll, memoryConfig } from './memory.js
 import { processAlerts, alertChannels } from './alerts.js';
 import { listKeywords } from './watchlist.js';
 import { getUpdateStatus, getPendingCommits, checkForUpdates } from './updates.js';
+import { getBackupStatus, runBackup } from './backup.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -269,6 +270,7 @@ export function createServer({ apiToken, sendEnabled, mode = 'baileys', agentPre
       memory: memoryConfig(),
       watchlist: { keywords: listKeywords().length, channels: alertChannels() },
       update: getUpdateStatus(),
+      backup: getBackupStatus(),
       ...stats(),
     });
   });
@@ -285,6 +287,13 @@ export function createServer({ apiToken, sendEnabled, mode = 'baileys', agentPre
   app.post('/update/check', async (req, res) => {
     const status = await checkForUpdates();
     res.json({ status });
+  });
+
+  // Force a DB backup now (the scheduler in src/backup.js does it automatically).
+  app.post('/backup', async (req, res) => {
+    await runBackup();
+    const status = getBackupStatus();
+    res.status(status.error ? 500 : 200).json({ status });
   });
 
   // The extension posts the WhatsApp Web tab's connection state here.
