@@ -23,6 +23,7 @@ const STATES = {
   connected:    { level: 'ok',    badge: 'ON',  label: 'Conectado',                     hint: 'Servidor e WhatsApp Web online.' },
   connecting:   { level: 'warn',  badge: '…',   label: 'Conectando…',                   hint: 'Aba do WhatsApp aberta, aguardando ela se ligar ao servidor.' },
   wa_loading:   { level: 'warn',  badge: '…',   label: 'WhatsApp Web carregando',       hint: 'A aba ainda não terminou de carregar o WhatsApp.' },
+  stalled:      { level: 'error', badge: 'ERR', label: 'Aba não captura mensagens',     hint: 'O WhatsApp abriu mas o wa-js travou antes de ficar pronto: envios podem sair, mas nada é lido. Recarregue a aba; se persistir, atualize o wa-js (npm update @wppconnect/wa-js && npm run build-extension).' },
   needs_auth:   { level: 'warn',  badge: 'QR',  label: 'WhatsApp desconectado',         hint: 'A aba está pedindo login (QR code). Escaneie com o celular.' },
   logged_out:   { level: 'warn',  badge: 'QR',  label: 'WhatsApp deslogado',            hint: 'A sessão foi encerrada. Faça login de novo na aba.' },
   no_tab:       { level: 'warn',  badge: 'TAB', label: 'Nenhuma aba do WhatsApp',       hint: 'Abra web.whatsapp.com e deixe a aba aberta.' },
@@ -88,6 +89,7 @@ async function compute() {
   // Older servers don't send tabAttached; fall back to the reported state.
   if (ext.tabAttached === false) return { key: 'connecting', detail };
   if (h.connected) return { key: 'connected', detail };
+  if (ext.state === 'stalled') return { key: 'stalled', detail };
   if (ext.state === 'logged_out') return { key: 'logged_out', detail };
   if (ext.state === 'needs_auth') return { key: 'needs_auth', detail };
   return { key: 'wa_loading', detail };

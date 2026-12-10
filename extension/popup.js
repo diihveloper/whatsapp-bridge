@@ -20,7 +20,9 @@ const WA_STATE = {
   needs_auth: ['pedindo QR / login', 'warn'],
   logged_out: ['deslogado', 'warn'],
   no_tab: ['sem aba ligada', 'warn'],
-  unknown: ['aguardando aba', 'warn'],
+  unknown: ['aba sem status (recarregue)', 'warn'],
+  loading: ['carregando', 'warn'],
+  stalled: ['travado: não captura', 'error'],
 };
 
 function render(s) {

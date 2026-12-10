@@ -305,7 +305,9 @@
     }
   }
 
+  let lastStatus = null;
   function emitStatus(state) {
+    lastStatus = state;
     post({ kind: 'status', state });
   }
 
@@ -313,7 +315,10 @@
   // its SSE stream reconnects, e.g. after a server restart). Only once we've
   // started — otherwise start() will emit the real state shortly anyway.
   function reportCurrentStatus() {
-    if (!window.__wabStarted || !window.WPP) return;
+    if (!window.WPP) return;
+    // Not started yet: re-send the pre-start state ('loading'/'stalled') so a
+    // server restart doesn't hide a stuck wa-js behind 'unknown'.
+    if (!window.__wabStarted) { if (lastStatus) emitStatus(lastStatus); return; }
     emitStatus(window.WPP.conn?.isMainReady ? 'connected' : 'needs_auth');
   }
 
@@ -530,12 +535,33 @@
 
   // Prefer wa-js's own ready hook over a forever-polling interval; fall back to
   // polling only if the hook isn't present in this build.
+  //
+  // Note: wa-js 4.8's onFullReady only subscribes to the one-shot
+  // `loader.full_ready` event — it does NOT fire if that already happened, so
+  // check isFullReady first. And full_ready waits for WhatsApp's "main ready";
+  // wa-js also attaches its own chat.* events there. If a WhatsApp Web update
+  // breaks that detection, the stores still load (sends keep working) but no
+  // message is ever observed — so report 'loading'/'stalled' instead of
+  // staying silent, which would leave /health at 'unknown'.
+  const STALL_MS = 60_000;
   function whenReady(cb) {
     const WPP = window.WPP;
+    if (WPP?.isFullReady) return cb();
     // wa-js 4.x renamed `webpack` → `loader`; keep 3.x working too.
     const loader = WPP?.loader ?? WPP?.webpack;
-    if (loader?.onFullReady) return loader.onFullReady(cb);
-    if (WPP?.isFullReady) return cb();
+    if (loader?.onFullReady) {
+      loader.onFullReady(cb);
+      loader.onReady?.(() => {
+        if (window.__wabStarted) return;
+        emitStatus('loading');
+        setTimeout(() => {
+          if (window.__wabStarted || window.WPP?.isFullReady) return;
+          emitStatus('stalled');
+          console.warn('[wab] wa-js loaded WhatsApp but never reached full_ready — messages will NOT be captured. Try reloading the tab; if it persists, update wa-js (npm update @wppconnect/wa-js && npm run build-extension).');
+        }, STALL_MS);
+      });
+      return;
+    }
     const t = setInterval(() => {
       if (window.WPP && window.WPP.isFullReady) { clearInterval(t); cb(); }
     }, 500);
